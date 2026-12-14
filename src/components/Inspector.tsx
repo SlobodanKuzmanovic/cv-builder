@@ -1,6 +1,7 @@
 import type { BlockStyle, FontKey, LeafNode, VerticalAlign } from '../types'
 import { FONTS } from '../lib/constants'
 import { useEditorContext } from '../state/EditorContext'
+import { useFlow } from '../state/FlowContext'
 import { ColorField } from './ColorField'
 import { Icon, type IconName } from './Icon'
 
@@ -13,22 +14,28 @@ const ALIGN_OPTIONS: { value: VerticalAlign; icon: IconName; label: string }[] =
 interface InspectorProps {
   block: LeafNode | null
   blockCount: number
+  pageCount: number
 }
 
-export function Inspector({ block, blockCount }: InspectorProps) {
-  const { actions, splitBlock, removeBlock, isRootLeaf } = useEditorContext()
+export function Inspector({ block, blockCount, pageCount }: InspectorProps) {
+  const { actions, splitBlock, removeBlock, isPageRoot } = useEditorContext()
+  const flow = useFlow()
 
   if (!block) {
     return (
       <aside className="inspector no-print">
-        <h2 className="inspector__title">Page</h2>
-        <p className="inspector__meta">A4 · 210 × 297 mm · {blockCount} {blockCount === 1 ? 'block' : 'blocks'}</p>
+        <h2 className="inspector__title">Document</h2>
+        <p className="inspector__meta">
+          A4 · 210 × 297 mm · {pageCount} {pageCount === 1 ? 'page' : 'pages'} · {blockCount}{' '}
+          {blockCount === 1 ? 'block' : 'blocks'}
+        </p>
         <div className="empty-hint">
           <Icon name="layout" size={28} />
           <p><strong>Select a block</strong> to change its colours, font and spacing, or split it into more parts.</p>
           <ul>
             <li>Drag the lines between blocks to resize them.</li>
             <li>Double-click a line to reset it to 50 / 50.</li>
+            <li>Too much text? Click “Continue on next page” on the warning in the block.</li>
             <li>Your work saves automatically in this browser.</li>
           </ul>
         </div>
@@ -38,6 +45,8 @@ export function Inspector({ block, blockCount }: InspectorProps) {
 
   const update = (patch: Partial<BlockStyle>) => actions.updateStyle(block.id, patch)
   const { style } = block
+  const onlyBlockOnPage = isPageRoot(block.id)
+  const link = flow.linkOf(block.id)
 
   return (
     <aside className="inspector no-print">
@@ -52,14 +61,29 @@ export function Inspector({ block, blockCount }: InspectorProps) {
           <button type="button" className="btn" onClick={() => splitBlock(block.id, 'column')}>
             <Icon name="splitColumn" /> Split top / bottom
           </button>
-          <button type="button" className="btn" disabled={isRootLeaf} onClick={() => actions.swap(block.id)}>
+          <button type="button" className="btn" disabled={onlyBlockOnPage} onClick={() => actions.swap(block.id)}>
             <Icon name="swap" /> Swap with neighbour
           </button>
-          <button type="button" className="btn btn--danger" disabled={isRootLeaf} onClick={() => removeBlock(block.id)}>
+          <button type="button" className="btn btn--danger" disabled={onlyBlockOnPage} onClick={() => removeBlock(block.id)}>
             <Icon name="trash" /> Delete block
           </button>
         </div>
       </section>
+
+      {link && (
+        <section className="inspector__section">
+          <span className="field__label">Text flow</span>
+          <p className="inspector__note">
+            {link.fromPage !== null && <>This block continues the text from page {link.fromPage}. </>}
+            {link.toPage !== null && <>Text that doesn’t fit continues on page {link.toPage}.</>}
+          </p>
+          {link.toPage !== null && (
+            <button type="button" className="btn" onClick={() => flow.stopContinuing(block.id)}>
+              Stop continuing on page {link.toPage}
+            </button>
+          )}
+        </section>
+      )}
 
       <section className="inspector__section">
         <ColorField label="Background" value={style.background} onChange={(background) => update({ background })} />

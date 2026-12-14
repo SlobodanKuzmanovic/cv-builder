@@ -1,4 +1,4 @@
-import type { BlockStyle, LayoutNode, SplitDirection } from '../types'
+import type { BlockStyle, CvPage, SplitDirection } from '../types'
 import {
   removeNode,
   setRatio,
@@ -7,6 +7,8 @@ import {
   updateLeafContent,
   updateLeafStyle,
 } from '../lib/tree'
+import { insertPage, mapPages, movePage, removePage } from '../lib/pages'
+import { linkFlow, unlinkFlow } from '../lib/flow'
 
 export type EditAction =
   | { type: 'split'; id: string; direction: SplitDirection; newLeafId: string; splitId: string }
@@ -15,14 +17,20 @@ export type EditAction =
   | { type: 'setRatio'; id: string; ratio: number }
   | { type: 'updateStyle'; id: string; patch: Partial<BlockStyle> }
   | { type: 'updateContent'; id: string; html: string }
-  | { type: 'replace'; root: LayoutNode }
+  | { type: 'addPage'; index: number; page: CvPage }
+  | { type: 'removePage'; pageId: string }
+  | { type: 'movePage'; pageId: string; delta: -1 | 1 }
+  /** `newPage` is inserted first, so "add a page and continue the text there" is one undo step. */
+  | { type: 'linkFlow'; fromId: string; toId: string; newPage?: { index: number; page: CvPage } }
+  | { type: 'unlinkFlow'; id: string }
+  | { type: 'replace'; pages: CvPage[] }
 
 export type HistoryAction = (EditAction & { at: number }) | { type: 'undo' } | { type: 'redo' }
 
 export interface HistoryState {
-  past: LayoutNode[]
-  present: LayoutNode
-  future: LayoutNode[]
+  past: CvPage[][]
+  present: CvPage[]
+  future: CvPage[][]
   /** Consecutive edits with the same key inside the window merge into one undo step. */
   coalesceKey: string | null
   lastAt: number
@@ -31,22 +39,35 @@ export interface HistoryState {
 const HISTORY_LIMIT = 100
 const COALESCE_WINDOW_MS = 1200
 
-function applyEdit(root: LayoutNode, action: EditAction): LayoutNode {
+function applyEdit(pages: CvPage[], action: EditAction): CvPage[] {
+  // Node ids are unique across pages, so tree edits can simply run on every page.
   switch (action.type) {
     case 'split':
-      return splitLeaf(root, action.id, action.direction, action.newLeafId, action.splitId)
+      return mapPages(pages, (root) => splitLeaf(root, action.id, action.direction, action.newLeafId, action.splitId))
     case 'remove':
-      return removeNode(root, action.id)
+      return mapPages(pages, (root) => removeNode(root, action.id))
     case 'swap':
-      return swapWithSibling(root, action.id)
+      return mapPages(pages, (root) => swapWithSibling(root, action.id))
     case 'setRatio':
-      return setRatio(root, action.id, action.ratio)
+      return mapPages(pages, (root) => setRatio(root, action.id, action.ratio))
     case 'updateStyle':
-      return updateLeafStyle(root, action.id, action.patch)
+      return mapPages(pages, (root) => updateLeafStyle(root, action.id, action.patch))
     case 'updateContent':
-      return updateLeafContent(root, action.id, action.html)
+      return mapPages(pages, (root) => updateLeafContent(root, action.id, action.html))
+    case 'addPage':
+      return insertPage(pages, action.index, action.page)
+    case 'removePage':
+      return removePage(pages, action.pageId)
+    case 'movePage':
+      return movePage(pages, action.pageId, action.delta)
+    case 'linkFlow': {
+      const withPage = action.newPage ? insertPage(pages, action.newPage.index, action.newPage.page) : pages
+      return linkFlow(withPage, action.fromId, action.toId)
+    }
+    case 'unlinkFlow':
+      return unlinkFlow(pages, action.id)
     case 'replace':
-      return action.root
+      return action.pages
   }
 }
 
@@ -56,7 +77,7 @@ function coalesceKeyFor(action: EditAction): string | null {
   return null
 }
 
-export function createHistory(present: LayoutNode): HistoryState {
+export function createHistory(present: CvPage[]): HistoryState {
   return { past: [], present, future: [], coalesceKey: null, lastAt: 0 }
 }
 

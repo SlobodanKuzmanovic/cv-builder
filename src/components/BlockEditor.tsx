@@ -1,43 +1,26 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { EditorContent, useEditor, type Editor } from '@tiptap/react'
-import StarterKit from '@tiptap/starter-kit'
-import { Color, FontSize, TextStyle } from '@tiptap/extension-text-style'
-import TextAlign from '@tiptap/extension-text-align'
-import { Placeholder } from '@tiptap/extensions'
+import { EXTENSIONS } from '../lib/editorSchema'
 import { useEditorContext } from '../state/EditorContext'
+import { useFlow } from '../state/FlowContext'
 
 interface BlockEditorProps {
   blockId: string
   html: string
+  /** Set when the block shows part of a text flow; otherwise edits go straight to the block. */
+  onChange?: (html: string) => void
 }
 
-/** Extensions are created once and shared by every block editor. */
-const EXTENSIONS = [
-  StarterKit.configure({
-    heading: { levels: [1, 2, 3] },
-    // Undo/redo is handled by the document history so layout + text share one timeline.
-    undoRedo: false,
-    link: { openOnClick: false, autolink: true },
-    code: false,
-    codeBlock: false,
-    blockquote: false,
-  }),
-  TextStyle,
-  Color,
-  FontSize,
-  TextAlign.configure({ types: ['heading', 'paragraph'] }),
-  Placeholder.configure({ placeholder: 'Type here…' }),
-]
-
-export function BlockEditor({ blockId, html }: BlockEditorProps) {
+export function BlockEditor({ blockId, html, onChange }: BlockEditorProps) {
   const { actions, select, setActiveEditor, releaseEditor, focusRequest } = useEditorContext()
+  const { registerEditor } = useFlow()
 
   // Keep callbacks in refs: useEditor's options are captured once.
-  const latest = useRef({ actions, select, setActiveEditor, blockId })
+  const latest = useRef({ actions, select, setActiveEditor, blockId, onChange })
   /** Last HTML this editor reported; used to tell our own echoes from external changes. */
   const lastEmitted = useRef(html)
   useLayoutEffect(() => {
-    latest.current = { actions, select, setActiveEditor, blockId }
+    latest.current = { actions, select, setActiveEditor, blockId, onChange }
   })
 
   const editor = useEditor({
@@ -46,10 +29,11 @@ export function BlockEditor({ blockId, html }: BlockEditorProps) {
     shouldRerenderOnTransaction: false,
     editorProps: { attributes: { class: 'block-prose', spellcheck: 'true' } },
     onUpdate: ({ editor }) => {
-      const { actions, blockId } = latest.current
+      const { actions, blockId, onChange } = latest.current
       const next = editor.isEmpty ? '' : editor.getHTML()
       lastEmitted.current = next
-      actions.updateContent(blockId, next)
+      if (onChange) onChange(next)
+      else actions.updateContent(blockId, next)
     },
     onFocus: ({ editor }) => {
       latest.current.select(latest.current.blockId)
@@ -77,6 +61,12 @@ export function BlockEditor({ blockId, html }: BlockEditorProps) {
     if (!editor) return
     return () => releaseEditor(editor as Editor)
   }, [editor, releaseEditor])
+
+  // Text flow needs the editors to move the caret between blocks when text reflows.
+  useEffect(() => {
+    if (!editor) return
+    return registerEditor(blockId, editor)
+  }, [editor, blockId, registerEditor])
 
   return <EditorContent editor={editor} className="block-editor" />
 }

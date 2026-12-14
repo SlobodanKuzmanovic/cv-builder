@@ -298,9 +298,64 @@ button:disabled {
   align-items: flex-start;
 }
 
+.pages {
+  flex: none;
+  /* auto margins (not justify-content) so a zoomed-in page can still scroll to its left edge */
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.page-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.page-header__label {
+  font-weight: 600;
+}
+
+.page-header__actions {
+  display: flex;
+  gap: 2px;
+}
+
+.icon-btn--sm {
+  width: 28px;
+  height: 28px;
+}
+
+.icon-btn--danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.add-page {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding-bottom: 24px;
+}
+
+.add-page .btn {
+  border-style: dashed;
+  background: transparent;
+}
+
 .page-scaler {
   flex: none;
-  margin: 0 auto;
 }
 
 .page {
@@ -506,6 +561,41 @@ button:disabled {
   font: 600 10px/1 var(--ui-font);
 }
 
+.block-overflow__action {
+  margin-left: 4px;
+  padding: 3px 7px;
+  border: none;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.25);
+  color: inherit;
+  font: inherit;
+}
+
+.block-overflow__action:hover {
+  background: rgb(255 255 255 / 0.4);
+}
+
+/* "Continues on page 2" – only while pointing at or editing the block. */
+.block-flow {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  z-index: 3;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font: 600 10px/1 var(--ui-font);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+
+.block:hover .block-flow,
+.block.is-selected .block-flow {
+  opacity: 1;
+}
+
 /* ---------- Rich text inside blocks ---------- */
 .block-editor,
 .block-prose {
@@ -598,6 +688,13 @@ button:disabled {
   gap: 16px;
   padding: 16px 0;
   border-top: 1px solid var(--border);
+}
+
+.inspector__note {
+  margin: -8px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
 }
 
 .inspector__section:first-of-type {
@@ -837,14 +934,30 @@ button:disabled {
     display: block;
   }
 
+  .pages,
+  .page-frame {
+    display: block;
+  }
+
+  .pages,
   .page-scaler {
     width: auto !important;
     height: auto !important;
   }
 
+  /* One A4 sheet per page-frame. */
+  .page-frame {
+    break-after: page;
+  }
+
+  .page-frame:last-of-type {
+    break-after: auto;
+  }
+
   .page {
     transform: none !important;
     box-shadow: none;
+    break-inside: avoid;
   }
 
   .block::before,

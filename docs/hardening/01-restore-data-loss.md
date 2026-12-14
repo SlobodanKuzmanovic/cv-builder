@@ -15,6 +15,9 @@ In both cases, the autosave effect runs on mount and **writes the template over 
 This will happen as soon as any new field is added to `BlockStyle`, because older saved documents will
 fail `isStyle` (see [H04](04-validation-and-migrations.md)).
 
+> **Status (2026-12-14):** steps 1 and 2 are done (one backup key, `cv-builder:backup`, and corrupt
+> JSON now counts as a failed restore). Steps 3 and 4 are still open.
+
 ## Fix
 1. Before falling back to the template, copy the raw string to a backup key, for example
    `cv-builder:backup:<timestamp>`. Keep the last 3 backups.

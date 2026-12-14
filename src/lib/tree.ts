@@ -42,6 +42,17 @@ export function countLeaves(root: LayoutNode): number {
   return root.kind === 'leaf' ? 1 : countLeaves(root.children[0]) + countLeaves(root.children[1])
 }
 
+/** The first block in reading order (top / left). */
+export function firstLeafId(node: LayoutNode): string {
+  return node.kind === 'leaf' ? node.id : firstLeafId(node.children[0])
+}
+
+/** Copies a layout (structure, ratios and styles) with fresh ids and empty text. */
+export function cloneLayout(node: LayoutNode): LayoutNode {
+  if (node.kind === 'leaf') return { kind: 'leaf', id: createId(), style: { ...node.style }, content: '' }
+  return { ...node, id: createId(), children: [cloneLayout(node.children[0]), cloneLayout(node.children[1])] }
+}
+
 /**
  * Splits a leaf in two. The original block keeps its content and becomes the
  * first child; the new empty block inherits its style.
@@ -71,6 +82,35 @@ export function removeNode(root: LayoutNode, id: string): LayoutNode {
   const nextB = nextA === a ? removeNode(b, id) : b
   if (nextA === a && nextB === b) return root
   return { ...root, children: [nextA, nextB] }
+}
+
+/** Child indexes leading from `root` to the node with `id`, or null. */
+export function pathTo(root: LayoutNode, id: string): number[] | null {
+  if (root.id === id) return []
+  if (root.kind === 'leaf') return null
+  for (const index of [0, 1] as const) {
+    const rest = pathTo(root.children[index], id)
+    if (rest) return [index, ...rest]
+  }
+  return null
+}
+
+export function nodeAtPath(root: LayoutNode, path: number[]): LayoutNode | null {
+  let node: LayoutNode = root
+  for (const index of path) {
+    if (node.kind === 'leaf') return null
+    node = node.children[index === 0 ? 0 : 1]
+  }
+  return node
+}
+
+/** Changes a leaf's text and/or flow link. Returns the same tree if nothing changed. */
+export function patchLeaf(root: LayoutNode, id: string, patch: Partial<Pick<LeafNode, 'content' | 'flowTo'>>): LayoutNode {
+  return mapNode(root, id, (node) => {
+    if (node.kind !== 'leaf') return node
+    const changed = (Object.keys(patch) as (keyof typeof patch)[]).some((key) => node[key] !== patch[key])
+    return changed ? { ...node, ...patch } : node
+  })
 }
 
 export function setRatio(root: LayoutNode, id: string, ratio: number): LayoutNode {
@@ -104,7 +144,7 @@ export function swapWithSibling(root: LayoutNode, id: string): LayoutNode {
 
 // ---------- Validation (for localStorage + JSON import) ----------
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
+export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 
 function isStyle(v: unknown): v is BlockStyle {
   return (
@@ -121,7 +161,13 @@ function isStyle(v: unknown): v is BlockStyle {
 
 export function isLayoutNode(v: unknown, depth = 0): v is LayoutNode {
   if (!isRecord(v) || typeof v.id !== 'string' || depth > 64) return false
-  if (v.kind === 'leaf') return typeof v.content === 'string' && isStyle(v.style)
+  if (v.kind === 'leaf') {
+    return (
+      typeof v.content === 'string' &&
+      isStyle(v.style) &&
+      (v.flowTo === undefined || typeof v.flowTo === 'string')
+    )
+  }
   if (v.kind === 'split') {
     return (
       (v.direction === 'row' || v.direction === 'column') &&

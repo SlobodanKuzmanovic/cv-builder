@@ -20,7 +20,8 @@ export interface EditorContextValue {
   /** Splits a block, then selects and focuses the new one. */
   splitBlock: (id: string, direction: 'row' | 'column') => void
   removeBlock: (id: string) => void
-  isRootLeaf: boolean
+  /** True when the block is the only one on its page, so it can't be swapped or deleted. */
+  isPageRoot: (id: string) => boolean
 }
 
 export const EditorContext = createContext<EditorContextValue | null>(null)

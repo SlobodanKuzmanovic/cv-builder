@@ -1,5 +1,28 @@
 # F06: Multiple pages
 
+> **Status: done (2026-12-14).** What was built:
+> - `CvDocument` v2 (`{ version: 2, pages }`). Old single-page saves (v1 key) and v1 JSON files are
+>   migrated on load; the v1 key is left untouched as a fallback copy.
+> - Tree actions run on all pages through `mapPages`, with no page id needed; new history actions
+>   are `addPage`, `removePage` and `movePage`. All of them can be undone.
+> - Each page has a header ("Page 2 of 3"), move up/down and delete buttons; deleting shows an
+>   Undo toast. Below the last page: **Add blank page** and **Add page with same layout** (copies
+>   the last page's blocks and colours, without the text). Limit: 20 pages.
+> - Print: one A4 sheet per page. Checked in headless Chrome: no blank extra sheets, backgrounds
+>   fill each sheet.
+> - Also done along the way: unreadable saved data is copied to `cv-builder:backup` (part of H01).
+>
+> **Text flow: done (2026-12-15).** When a block's text doesn't fit, the "Text doesn't fit" badge
+> has a **Continue on next page** button. It links the block to the empty block in the same place
+> on the next page (or inserts a page with the same layout), and from then on the text flows
+> automatically while typing, deleting, resizing or changing fonts. The whole text is stored in the
+> first block; the split is computed when rendering. Breaks fall between paragraphs or list items
+> (never inside a paragraph), and a heading plus its dates line is kept with what follows.
+> "Stop continuing on page N" is in the Inspector. See CLAUDE.md, "Text flow".
+>
+> Not done: splitting inside a paragraph (line by line), and duplicating a page together with its
+> text. The plan below is kept for reference.
+
 **Effort:** L · **Depends on:** [H04](../hardening/04-validation-and-migrations.md) (needs a v1 → v2
 migration)
 

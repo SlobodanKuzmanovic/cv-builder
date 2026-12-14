@@ -46,4 +46,10 @@ export const DEFAULT_STYLE: BlockStyle = {
   verticalAlign: 'start',
 }
 
-export const STORAGE_KEY = 'cv-builder:document:v1'
+export const MAX_PAGES = 20
+
+export const STORAGE_KEY = 'cv-builder:document:v2'
+/** Single-page documents saved before multi-page support. Read once, never written. */
+export const LEGACY_STORAGE_KEY = 'cv-builder:document:v1'
+/** Unreadable saved data is copied here before the template replaces it. */
+export const BACKUP_STORAGE_KEY = 'cv-builder:backup'

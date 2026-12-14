@@ -27,6 +27,9 @@ const PATHS = {
   alignMiddle: 'M4 12h16 M12 3v5 M12 16v5 M9 6l3 2 3-2 M9 18l3-2 3 2',
   alignBottom: 'M4 21h16 M12 3v14 M8 13l4 4 4-4',
   check: 'M5 12l5 5L20 7',
+  arrowUp: 'M12 19V5 M5 12l7-7 7 7',
+  arrowDown: 'M12 5v14 M19 12l-7 7-7-7',
+  copy: 'M9 9h11v11H9z M5 15H4V4h11v1',
   alert: 'M12 9v4 M12 17h.01 M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
 } as const
 

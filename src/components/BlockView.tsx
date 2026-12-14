@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import type { LeafNode } from '../types'
 import { FONTS } from '../lib/constants'
 import { useEditorContext } from '../state/EditorContext'
+import { useFlow } from '../state/FlowContext'
 import { BlockEditor } from './BlockEditor'
 import { Icon } from './Icon'
 
@@ -45,16 +46,20 @@ function useOverflow() {
 }
 
 export function BlockView({ node }: { node: LeafNode }) {
-  const { selectedId, select, requestFocus, splitBlock, removeBlock, actions, isRootLeaf } = useEditorContext()
+  const { selectedId, select, requestFocus, splitBlock, removeBlock, actions, isPageRoot } = useEditorContext()
+  const flow = useFlow()
   const selected = selectedId === node.id
   const { ref: contentRef, overflowing } = useOverflow()
   const { style } = node
+  // In a text flow the block shows only its part of the chain's text, and edits go to the chain.
+  const chunk = flow.chunkFor(node.id)
+  const link = flow.linkOf(node.id)
 
   // Clicking the padding (outside the text) still puts the caret in the block.
   const handleMouseDown = (e: MouseEvent<HTMLDivElement>) => {
     select(node.id)
     const target = e.target as HTMLElement
-    if (!target.closest('.block-prose') && !target.closest('.block-actions')) {
+    if (!target.closest('.block-prose, .block-actions, .block-overflow')) {
       e.preventDefault()
       requestFocus(node.id)
     }
@@ -75,7 +80,11 @@ export function BlockView({ node }: { node: LeafNode }) {
       data-block-id={node.id}
     >
       <div ref={contentRef} className="block__content">
-        <BlockEditor blockId={node.id} html={node.content} />
+        <BlockEditor
+          blockId={node.id}
+          html={chunk ?? node.content}
+          onChange={chunk === undefined ? undefined : (html) => flow.onChunkChange(node.id, html)}
+        />
       </div>
 
       {selected && (
@@ -86,7 +95,7 @@ export function BlockView({ node }: { node: LeafNode }) {
           <button type="button" title="Split top / bottom" onClick={() => splitBlock(node.id, 'column')}>
             <Icon name="splitColumn" size={14} />
           </button>
-          {!isRootLeaf && (
+          {!isPageRoot(node.id) && (
             <>
               <button type="button" title="Swap with neighbour" onClick={() => actions.swap(node.id)}>
                 <Icon name="swap" size={14} />
@@ -100,8 +109,19 @@ export function BlockView({ node }: { node: LeafNode }) {
       )}
 
       {overflowing && (
-        <div className="block-overflow no-print" title="Some text is hidden. Make the block bigger or the text smaller.">
+        <div className="block-overflow no-print" title="Some text is hidden. Make the block bigger, the text smaller, or let it continue on the next page.">
           <Icon name="alert" size={12} /> Text doesn’t fit
+          {!link?.toPage && (
+            <button type="button" className="block-overflow__action" onClick={() => flow.continueOnNextPage(node.id)}>
+              Continue on next page
+            </button>
+          )}
+        </div>
+      )}
+
+      {link && !overflowing && (
+        <div className="block-flow no-print">
+          {link.toPage !== null ? `Continues on page ${link.toPage}` : `Continued from page ${link.fromPage}`}
         </div>
       )}
     </div>

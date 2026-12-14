@@ -11,7 +11,7 @@ Decisions to settle before or during the work.
 ### Hardening: fix these first
 | # | Topic | Priority | Effort |
 |---|---|---|---|
-| 01 | [Saved CV lost when restore fails](hardening/01-restore-data-loss.md) | Critical | S |
+| 01 | [Saved CV lost when restore fails](hardening/01-restore-data-loss.md) (backup part done) | Critical | S |
 | 02 | [Missing React keys in SplitView (swap bug)](hardening/02-splitview-keys.md) | High | S |
 | 03 | [Whole page re-renders on every keystroke](hardening/03-render-performance.md) | High | S–M |
 | 04 | [Validation gaps and migrations](hardening/04-validation-and-migrations.md) | High | S–M |
@@ -30,7 +30,7 @@ Decisions to settle before or during the work.
 | 03 | [Borders and corner radius](features/03-borders-radius.md) | S | H04 |
 | 04 | [Template gallery](features/04-template-gallery.md) | S–M | — |
 | 05 | [Drag and drop to move blocks](features/05-drag-and-drop.md) | M–L | H02 |
-| 06 | [Multiple pages](features/06-multiple-pages.md) | L | H04 |
+| 06 | [Multiple pages](features/06-multiple-pages.md) ✅ done 2026-12-14 | L | — |
 | 07 | [Server-side PDF with Playwright](features/07-server-pdf.md) | M + infra | F02 |
 | 08 | [Accounts and saved CVs](features/08-accounts.md) | L | H08 |
 

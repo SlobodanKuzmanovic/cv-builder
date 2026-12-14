@@ -1,7 +1,7 @@
 # CLAUDE.md — CV Builder
 
-Prototype that should grow into a production app. Users design a CV on one A4 page (210 × 297 mm)
-split into any number of blocks. Each block has its own TipTap rich text, background, text colour, font,
+Prototype that should grow into a production app. Users design a CV on one or more A4 pages
+(210 × 297 mm, up to `MAX_PAGES` = 20), each split into any number of blocks. Each block has its own TipTap rich text, background, text colour, font,
 base size (pt), padding (mm) and vertical alignment. PDF output comes from the browser print dialog with
 real, selectable text (important for ATS). No backend: autosave to localStorage, plus JSON import/export.
 
@@ -17,7 +17,13 @@ real, selectable text (important for ATS). No backend: autosave to localStorage,
 
 ```
 src/types.ts               data model (LayoutNode tree, BlockStyle, CvDocument)
-src/lib/tree.ts            pure immutable tree ops + validation (isLayoutNode)
+src/lib/tree.ts            pure immutable tree ops + validation (isLayoutNode), cloneLayout, firstLeafId
+src/lib/pages.ts           page list ops: mapPages, insert/remove/movePage, findLeafInPages, isPageList
+src/lib/editorSchema.ts    TipTap EXTENSIONS (shared by all editors) + schema, parse/serialize helpers
+src/lib/flow.ts            text flow, pure: getFlowChains, linkFlow/unlinkFlow, joinChunks, caret text offsets
+src/lib/flowLayout.ts      text flow, DOM: measureFrame, splitFlow (what fits in each block)
+src/state/FlowContext.ts   flow context type + useFlow
+src/components/FlowProvider.tsx  reflow after each render, chunk state, caret moves between blocks
 src/lib/templates.ts       sidebar sample + blank layouts
 src/lib/constants.ts       A4 size, PX_PER_MM, ratio limits, snap points, FONTS, SWATCHES, DEFAULT_STYLE, STORAGE_KEY
 src/state/history.ts       undo/redo reducer with coalescing
@@ -31,15 +37,55 @@ src/styles.css             all styles, including print CSS
 
 ## Data model
 
-A binary split tree:
+A list of pages, each holding a binary split tree:
 
 ```ts
 type LayoutNode =
   | { kind: 'leaf';  id; style: BlockStyle; content: string /* TipTap HTML, '' when empty */ }
   | { kind: 'split'; id; direction: 'row' | 'column'; ratio: number /* 0.05..0.95, first child's share */;
       children: [LayoutNode, LayoutNode] }
-interface CvDocument { version: 1; root: LayoutNode }   // localStorage key 'cv-builder:document:v1'
+interface CvPage { id: string; root: LayoutNode }
+interface CvDocument { version: 2; pages: CvPage[] }   // localStorage key 'cv-builder:document:v2'
 ```
+
+- **History works on `CvPage[]`.** Node ids are unique across the whole document, so tree actions
+  carry no page id: `mapPages` runs the tree op on every page and keeps identity for unchanged pages
+  (and for the array when nothing changed). Page actions: `addPage`, `removePage` (never the last
+  page), `movePage`, `replace`.
+- **v1 migration:** `loadInitial` reads the v2 key, falling back to the old v1 key
+  (`{ version: 1, root }`), which is never written or deleted. `parseDocument` accepts v2, v1 or a
+  bare LayoutNode, and always returns `CvPage[]`. Unreadable saved data is copied to
+  `cv-builder:backup` before the template replaces it.
+- "Add page with same layout" uses `cloneLayout` (same structure, ratios and styles; new ids;
+  empty text). A page whose root is a leaf has one block that can't be swapped or deleted
+  (`isPageRoot` in the context).
+- Print: each `.page-frame` gets `break-after: page` (except the last), so one page = one A4 sheet.
+
+### Text flow (text continuing on the next page)
+
+- `LeafNode.flowTo` links a block to the block where its overflowing text continues. A chain
+  (`getFlowChains`) starts at a block nobody links to. **The head stores the whole text; the
+  following blocks keep `content: ''`.** Broken links end the chain; cycles are cut.
+- `FlowProvider` (wraps the workspace in App) re-measures after every render (cached per chain by
+  text + block sizes + block styles + font loads). Each block gets the part that fits: `splitFlow`
+  renders the remaining nodes into a hidden `.ProseMirror.block-prose` element inside the real
+  `.block` (so it inherits font and size), and cuts between top-level nodes or between list items.
+  A single paragraph is never split. A heading, or a heading plus one short line (the dates), is
+  never left at the bottom (`keepWithNext`). Numbered lists continue their numbering (`start`).
+- **Splitting is view state, not history.** Editing any part calls `onChunkChange`, which joins the
+  parts (`joinChunks` merges a list split across blocks) and dispatches `updateContent(head, full)`,
+  so typing in any block of a chain coalesces into one undo step. It also updates that block's part
+  immediately, so the `lastEmitted` echo guard still works.
+- When a reflow changes the parts of the chain with the caret, the caret is saved as a text offset
+  of the whole flow (`textBetween(…, '\n', '\n')` counting) and restored after the editors have
+  updated, possibly in another block (`focus(pos)`).
+- "Continue on next page" (button on the overflow badge) links to an **empty**, unlinked block in
+  the same place on the next page; otherwise it inserts a page with the same layout right after
+  (one undo step: `linkFlow` with `newPage`). It never moves existing text. "Stop continuing"
+  (Inspector) unlinks.
+- **StarterKit's `trailingNode` is disabled.** It appended an empty paragraph after a final list
+  or heading, which broke measurement and wrote stray `<p></p>` into the text. Don't re-enable it.
+- CSS for `.block-prose` applies to both the editors and the measurer; keep them identical.
 
 - Splitting a leaf replaces it with a split: the original block is `children[0]` and a new empty leaf
   that copies its style is `children[1]`, with ratio 0.5.
@@ -125,8 +171,8 @@ or a question is answered.
 
 ## Known issues and tech debt (found by reading the code, 2026-12-14; not verified by running)
 
-1. **Data loss on restore:** when the saved document fails validation (or the JSON is corrupt,
-   silently), `loadInitial` loads the template and autosave overwrites the saved data after 400 ms.
+1. **Restore failure (partly fixed):** unreadable data is now copied to `cv-builder:backup` and the
+   user is told, but there is no UI to recover it, and no migration or normalisation step yet (H04).
 2. **No React keys in `SplitView` children:** after a swap, React reuses the editor instance at each
    position. The caret, typing and toolbar then act on the neighbour, while the selection outline
    and the Inspector still show the original block. Split and remove remount editors.
@@ -143,6 +189,14 @@ or a question is answered.
 
 ## Roadmap ideas (suggested order)
 
-Hardening (issues 1, 2, 3, 5 plus migrations) → profile photo → bundled fonts → borders/radius
-→ template gallery → drag-and-drop to move blocks → multiple pages (CvDocument v2) → server-side
-PDF with Playwright → accounts and saved CVs (the README mentions a Node.js backend).
+Multiple pages: done (2026-12-14). Text flowing to the next page: done (2026-12-15). Next: hardening (issues 1, 2, 3, 5 plus migrations) → profile
+photo → bundled fonts → borders/radius → template gallery → drag-and-drop to move blocks →
+server-side PDF with Playwright → accounts and saved CVs (the README mentions a Node.js backend).
+
+## Checking changes in a real browser
+
+Chrome is installed (`C:/Program Files/Google/Chrome/Application/chrome.exe`). Start Vite in the
+background, launch Chrome headless with `--remote-debugging-port` and a temporary
+`--user-data-dir`, and drive it over CDP with Node's built-in WebSocket: seed localStorage, click
+buttons, `Input.insertText`, `Page.printToPDF` (then read the PDF to check page count and
+backgrounds) and `Page.captureScreenshot`.

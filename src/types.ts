@@ -20,8 +20,13 @@ export interface LeafNode {
   kind: 'leaf'
   id: string
   style: BlockStyle
-  /** TipTap HTML. */
+  /**
+   * TipTap HTML. For a chain of linked blocks (see `flowTo`) the first block holds the whole
+   * text and the following blocks keep `''`; what each block shows is computed when rendering.
+   */
   content: string
+  /** Id of the block where text that doesn't fit here continues (usually on the next page). */
+  flowTo?: string
 }
 
 export interface SplitNode {
@@ -35,7 +40,17 @@ export interface SplitNode {
 
 export type LayoutNode = LeafNode | SplitNode
 
-export interface CvDocument {
-  version: 1
+/** One A4 page with its own layout tree. */
+export interface CvPage {
+  id: string
   root: LayoutNode
+}
+
+/**
+ * Stored / exported document. Version 1 had a single `root` instead of `pages`;
+ * `parseDocument` still reads it.
+ */
+export interface CvDocument {
+  version: 2
+  pages: CvPage[]
 }

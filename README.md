@@ -1,6 +1,7 @@
 # CV Builder — prototype
 
-An A4 page you can split into as many blocks as you like. Every block has its own rich text,
+A4 pages you can split into as many blocks as you like, with as many pages as you need. Text that
+doesn't fit in a block can continue in the same block on the next page. Every block has its own rich text,
 background, text colour, font, size, spacing and vertical position. Export to PDF via the browser.
 
 ## Run it
@@ -18,7 +19,8 @@ and tick *Background graphics*. The PDF keeps real, selectable text (good for AT
 
 ## How it works
 
-The page is a **binary split tree** (`src/types.ts`):
+A document is a list of pages (`{ version: 2, pages: [{ id, root }] }`). Each page is a
+**binary split tree** (`src/types.ts`):
 
 ```ts
 type LayoutNode =
@@ -34,6 +36,7 @@ first pane takes `ratio` of the space; the divider between them is draggable.
 src/
   types.ts                 data model
   lib/tree.ts              pure, immutable tree operations + validation
+  lib/pages.ts             page list operations (add, remove, move) + validation
   lib/templates.ts         sample + blank layouts
   lib/constants.ts         A4 size, fonts, swatches, defaults
   state/history.ts         undo/redo reducer (typing & colour drags coalesce into one step)
@@ -64,6 +67,6 @@ src/
 ## Ideas for next steps
 
 - Real PDF generation on a server (Puppeteer/Playwright) for consistent output across browsers
-- Accounts + saved CVs (Node.js backend), multiple pages, template gallery
+- Accounts + saved CVs (Node.js backend), template gallery
 - Images (profile photo), icons, links, per-block borders/radius, Google Fonts
 - Drag a block onto another to move it, multi-select, copy/paste blocks

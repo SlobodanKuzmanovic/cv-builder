@@ -2,13 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/react'
 import { useCvDocument, parseDocument, serializeDocument } from './state/useCvDocument'
 import { EditorContext, type EditorContextValue, type FocusRequest } from './state/EditorContext'
-import { countLeaves, findLeaf } from './lib/tree'
+import type { CvPage } from './types'
+import { cloneLayout, firstLeafId } from './lib/tree'
+import { countLeavesInPages, createPage, findLeafInPages } from './lib/pages'
 import { createBlankTemplate, createSidebarTemplate } from './lib/templates'
 import { TopBar } from './components/TopBar'
 import { FormatToolbar } from './components/FormatToolbar'
 import { PageCanvas, type Zoom } from './components/PageCanvas'
 import { Inspector } from './components/Inspector'
 import { Toast, type ToastMessage } from './components/Toast'
+import { FlowProvider } from './components/FlowProvider'
 import './styles.css'
 
 /** Sandboxed previews (iframes) usually block printing and downloads. */
@@ -24,7 +27,7 @@ const isFormField =(el: EventTarget | null) =>
   el instanceof HTMLElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName)
 
 export default function App() {
-  const { root, canUndo, canRedo, saveStatus, restoreFailed, actions } = useCvDocument()
+  const { pages, canUndo, canRedo, saveStatus, restoreFailed, actions } = useCvDocument()
   const [rawSelectedId, setSelectedId] = useState<string | null>(null)
   const [activeEditor, setActiveEditor] = useState<Editor | null>(null)
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null)
@@ -38,14 +41,27 @@ export default function App() {
     setToast({ id: toastId.current, text, tone, action })
   }, [])
   const dismissToast = useCallback(() => setToast(null), [])
+  const showError = useCallback((text: string) => showToast(text, 'error'), [showToast])
 
   useEffect(() => {
-    if (restoreFailed) showToast('Your saved CV could not be restored, so the template was loaded instead.', 'error')
+    if (restoreFailed) {
+      showToast(
+        'Your saved CV could not be restored, so the template was loaded instead. A copy of the old data was kept in this browser’s storage.',
+        'error',
+      )
+    }
   }, [restoreFailed, showToast])
 
   // If the selected block disappeared (undo, delete, import), treat it as no selection.
-  const selectedBlock = findLeaf(root, rawSelectedId)
+  const selectedBlock = findLeafInPages(pages, rawSelectedId)
   const selectedId = selectedBlock ? rawSelectedId : null
+
+  // Keyed by the page roots' ids (not `pages`) so typing doesn't create a new context value.
+  const pageRootKey = pages.map((page) => page.root.id).join(' ')
+  const isPageRoot = useMemo(() => {
+    const ids = new Set(pageRootKey.split(' '))
+    return (id: string) => ids.has(id)
+  }, [pageRootKey])
 
   const deselect = useCallback(() => {
     setSelectedId(null)
@@ -68,7 +84,7 @@ export default function App() {
       requestFocus,
       setActiveEditor,
       releaseEditor,
-      isRootLeaf: root.kind === 'leaf',
+      isPageRoot,
       splitBlock(id, direction) {
         const newId = actions.split(id, direction)
         setSelectedId(newId)
@@ -80,7 +96,7 @@ export default function App() {
         setActiveEditor(null)
       },
     }),
-    [selectedId, actions, focusRequest, requestFocus, releaseEditor, root.kind],
+    [selectedId, actions, focusRequest, requestFocus, releaseEditor, isPageRoot],
   )
 
   // Global shortcuts: one undo timeline for layout + text.
@@ -105,16 +121,32 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown, true)
   }, [actions, deselect])
 
-  const replaceDocument = (next: typeof root, message: string) => {
+  const replaceDocument = (next: CvPage[], message: string) => {
     deselect()
     actions.replace(next)
     showToast(message, 'info', { label: 'Undo', onClick: actions.undo })
   }
 
+  /** `copy` repeats the last page's layout and colours (without text), e.g. to continue a sidebar. */
+  const addPage = (layout: 'blank' | 'copy') => {
+    const last = pages[pages.length - 1]
+    const root = layout === 'copy' && last ? cloneLayout(last.root) : createBlankTemplate()
+    actions.addPage(pages.length, root)
+    const leafId = firstLeafId(root)
+    setSelectedId(leafId)
+    requestFocus(leafId)
+  }
+
+  const removePage = (pageId: string) => {
+    const index = pages.findIndex((page) => page.id === pageId)
+    actions.removePage(pageId)
+    showToast(`Page ${index + 1} deleted.`, 'info', { label: 'Undo', onClick: actions.undo })
+  }
+
   const exportJson = async () => {
     if (isEmbedded) {
       try {
-        await navigator.clipboard.writeText(serializeDocument(root))
+        await navigator.clipboard.writeText(serializeDocument(pages))
         showToast('Downloads are blocked in this preview, so the CV file was copied to your clipboard instead.')
       } catch {
         showToast('Downloads and clipboard are blocked in this preview. Run the app locally to save files.', 'error')
@@ -122,7 +154,7 @@ export default function App() {
       return
     }
     try {
-      const blob = new Blob([serializeDocument(root)], { type: 'application/json' })
+      const blob = new Blob([serializeDocument(pages)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -172,17 +204,27 @@ export default function App() {
           saveStatus={saveStatus}
           scale={scale}
           onZoom={setZoom}
-          onNewFromTemplate={() => replaceDocument(createSidebarTemplate(), 'Loaded the sample template.')}
-          onNewBlank={() => replaceDocument(createBlankTemplate(), 'Started a blank page.')}
+          onNewFromTemplate={() => replaceDocument([createPage(createSidebarTemplate())], 'Loaded the sample template.')}
+          onNewBlank={() => replaceDocument([createPage(createBlankTemplate())], 'Started a blank CV.')}
           onExportJson={exportJson}
           onImportJson={importJson}
           onPrint={print}
         />
         <FormatToolbar editor={activeEditor && !activeEditor.isDestroyed ? activeEditor : null} />
+        <FlowProvider pages={pages} actions={actions} notify={showError}>
         <main className="workspace">
-          <PageCanvas root={root} zoom={zoom} onScaleChange={setScale} onBackgroundClick={deselect} />
-          <Inspector block={selectedBlock} blockCount={countLeaves(root)} />
+          <PageCanvas
+            pages={pages}
+            zoom={zoom}
+            onScaleChange={setScale}
+            onBackgroundClick={deselect}
+            onAddPage={addPage}
+            onRemovePage={removePage}
+            onMovePage={actions.movePage}
+          />
+          <Inspector block={selectedBlock} blockCount={countLeavesInPages(pages)} pageCount={pages.length} />
         </main>
+        </FlowProvider>
         <Toast toast={toast} onDismiss={dismissToast} />
       </div>
     </EditorContext.Provider>
