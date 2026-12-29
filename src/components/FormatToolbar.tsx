@@ -1,7 +1,8 @@
 import { useEditorState, type Editor } from '@tiptap/react'
-import type { ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { FONT_SIZES_PT } from '../lib/constants'
 import { Icon, type IconName } from './Icon'
+import { LinkPopover } from './LinkPopover'
 
 type TextBlockType = 'paragraph' | 'h1' | 'h2' | 'h3'
 
@@ -10,18 +11,23 @@ function ToolButton({
   label,
   active,
   disabled,
+  className,
+  ref,
   onClick,
 }: {
   icon: IconName
   label: string
   active?: boolean
   disabled?: boolean
+  className?: string
+  ref?: Ref<HTMLButtonElement>
   onClick: () => void
 }) {
   return (
     <button
+      ref={ref}
       type="button"
-      className={`tool${active ? ' is-active' : ''}`}
+      className={`tool${className ? ` ${className}` : ''}${active ? ' is-active' : ''}`}
       title={label}
       aria-label={label}
       aria-pressed={active}
@@ -59,6 +65,7 @@ export function FormatToolbar({ editor }: { editor: Editor | null }) {
         strike: editor.isActive('strike'),
         bulletList: editor.isActive('bulletList'),
         orderedList: editor.isActive('orderedList'),
+        link: editor.isActive('link'),
         alignLeft: editor.isActive({ textAlign: 'left' }) || !['center', 'right'].some((a) => editor.isActive({ textAlign: a })),
         alignCenter: editor.isActive({ textAlign: 'center' }),
         alignRight: editor.isActive({ textAlign: 'right' }),
@@ -70,6 +77,36 @@ export function FormatToolbar({ editor }: { editor: Editor | null }) {
 
   const disabled = !state || !editor
   const chain = () => editor!.chain().focus()
+
+  const linkButtonRef = useRef<HTMLButtonElement>(null)
+  /** The open link form: where it opens and for which editor (null while closed). */
+  const [linkForm, setLinkForm] = useState<{ editor: Editor; anchor: DOMRect } | null>(null)
+  // If another block (or none) is now being edited, the form belonged to the old one.
+  const linkAnchor = editor && linkForm?.editor === editor ? linkForm.anchor : null
+  const openLink = useCallback(() => {
+    const anchor = linkButtonRef.current?.getBoundingClientRect()
+    if (editor && anchor) setLinkForm({ editor, anchor })
+  }, [editor])
+  const closeLink = useCallback(
+    (refocus: boolean) => {
+      setLinkForm(null)
+      if (refocus && editor && !editor.isDestroyed) editor.commands.focus()
+    },
+    [editor],
+  )
+
+  // Ctrl/Cmd+K while typing opens the link form (and stops the browser's own shortcut).
+  useEffect(() => {
+    if (!editor) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && editor.isFocused) {
+        e.preventDefault()
+        openLink()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [editor, openLink])
 
   const setBlockType = (type: TextBlockType) => {
     if (type === 'paragraph') chain().setParagraph().run()
@@ -123,6 +160,15 @@ export function FormatToolbar({ editor }: { editor: Editor | null }) {
             onChange={(e) => chain().setColor(e.target.value).run()}
           />
         </label>
+        <ToolButton
+          ref={linkButtonRef}
+          icon="link"
+          className="tool--link"
+          label={state?.link ? 'Edit link (Ctrl+K)' : 'Add link (Ctrl+K)'}
+          active={state?.link || linkAnchor !== null}
+          disabled={disabled}
+          onClick={() => (linkAnchor ? closeLink(true) : openLink())}
+        />
         <ToolButton icon="clearFormat" label="Clear formatting" disabled={disabled} onClick={() => chain().unsetAllMarks().run()} />
       </Group>
       <Sep />
@@ -136,6 +182,8 @@ export function FormatToolbar({ editor }: { editor: Editor | null }) {
         <ToolButton icon="alignCenter" label="Align centre" active={state?.alignCenter} disabled={disabled} onClick={() => chain().setTextAlign('center').run()} />
         <ToolButton icon="alignRight" label="Align right" active={state?.alignRight} disabled={disabled} onClick={() => chain().setTextAlign('right').run()} />
       </Group>
+
+      {editor && linkAnchor && <LinkPopover editor={editor} anchor={linkAnchor} onClose={closeLink} />}
     </div>
   )
 }

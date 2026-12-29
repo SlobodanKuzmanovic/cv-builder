@@ -11,7 +11,8 @@ export const EXTENSIONS = [
     heading: { levels: [1, 2, 3] },
     // Undo/redo is handled by the document history so layout + text share one timeline.
     undoRedo: false,
-    link: { openOnClick: false, autolink: true },
+    // Typed addresses become links automatically; "example.com" gets https:// like the link form.
+    link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },
     code: false,
     codeBlock: false,
     blockquote: false,

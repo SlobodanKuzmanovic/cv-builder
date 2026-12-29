@@ -15,6 +15,7 @@ const PATHS = {
   alignLeft: 'M3 6h18 M3 12h12 M3 18h15',
   alignCenter: 'M3 6h18 M6 12h12 M4.5 18h15',
   alignRight: 'M3 6h18 M9 12h12 M6 18h15',
+  link: 'M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5 M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5',
   clearFormat: 'M4 7V4h16v3 M9 20h6 M12 4v16 M3 3l18 18',
   download: 'M12 3v12 M7 10l5 5 5-5 M5 21h14',
   upload: 'M12 21V9 M7 14l5-5 5 5 M5 3h14',

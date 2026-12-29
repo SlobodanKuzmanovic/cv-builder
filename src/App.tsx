@@ -103,7 +103,8 @@ export default function App() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        deselect()
+        // In a form field (e.g. the link form) Escape belongs to that field's own UI.
+        if (!isFormField(e.target)) deselect()
         return
       }
       const mod = e.ctrlKey || e.metaKey

@@ -87,6 +87,19 @@ interface CvDocument { version: 2; pages: CvPage[] }   // localStorage key 'cv-b
   or heading, which broke measurement and wrote stray `<p></p>` into the text. Don't re-enable it.
 - CSS for `.block-prose` applies to both the editors and the measurer; keep them identical.
 
+### Links
+
+- Toolbar link button / Ctrl+K opens `LinkPopover` (position: fixed, because the toolbar scrolls
+  sideways and would clip it). With a selection it links the selection; with the caret inside a link
+  it edits or removes the whole link (`extendMarkRange('link')`); with nothing selected it inserts
+  new linked text. Only `https?:`, `mailto:` and `tel:` targets are allowed (`normalizeUrl` in
+  `lib/links.ts`, which also turns emails/phone numbers into mailto:/tel:). Links stay clickable in
+  the printed PDF.
+- App's global Escape (deselect) ignores form fields, so Escape in the form just closes it and
+  returns the caret to the text.
+- Headless tests: focusing an editor from code (`editor.commands.focus()`) doesn't reach the app's
+  `onFocus` there, so the toolbar stays disabled. Use real `Input.dispatchMouseEvent` clicks.
+
 - Splitting a leaf replaces it with a split: the original block is `children[0]` and a new empty leaf
   that copies its style is `children[1]`, with ratio 0.5.
 - Removing a node collapses its parent split into the sibling. The root can't be removed.
