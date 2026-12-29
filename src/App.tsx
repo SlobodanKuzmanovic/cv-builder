@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/react'
-import { useCvDocument, parseDocument, serializeDocument } from './state/useCvDocument'
+import { useCvDocument, parseDocument, parseTitle, serializeDocument } from './state/useCvDocument'
 import { EditorContext, type EditorContextValue, type FocusRequest } from './state/EditorContext'
 import type { CvPage } from './types'
 import { cloneLayout, firstLeafId } from './lib/tree'
@@ -23,11 +23,16 @@ const isEmbedded = (() => {
   }
 })()
 
+const APP_NAME = 'CV Builder'
+
+/** A safe file name from the document name: no characters Windows or macOS refuse. */
+const fileNameFrom = (title: string) => title.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'my-cv'
+
 const isFormField =(el: EventTarget | null) =>
   el instanceof HTMLElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName)
 
 export default function App() {
-  const { pages, canUndo, canRedo, saveStatus, restoreFailed, actions } = useCvDocument()
+  const { pages, title, setTitle, canUndo, canRedo, saveStatus, restoreFailed, actions } = useCvDocument()
   const [rawSelectedId, setSelectedId] = useState<string | null>(null)
   const [activeEditor, setActiveEditor] = useState<Editor | null>(null)
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null)
@@ -51,6 +56,12 @@ export default function App() {
       )
     }
   }, [restoreFailed, showToast])
+
+  // The browser uses the page title as the PDF's Title (what PDF viewers show) and as the file
+  // name the print dialog suggests, so it follows the document name.
+  useEffect(() => {
+    document.title = title.trim() || APP_NAME
+  }, [title])
 
   // If the selected block disappeared (undo, delete, import), treat it as no selection.
   const selectedBlock = findLeafInPages(pages, rawSelectedId)
@@ -147,7 +158,7 @@ export default function App() {
   const exportJson = async () => {
     if (isEmbedded) {
       try {
-        await navigator.clipboard.writeText(serializeDocument(pages))
+        await navigator.clipboard.writeText(serializeDocument(pages, title))
         showToast('Downloads are blocked in this preview, so the CV file was copied to your clipboard instead.')
       } catch {
         showToast('Downloads and clipboard are blocked in this preview. Run the app locally to save files.', 'error')
@@ -155,11 +166,11 @@ export default function App() {
       return
     }
     try {
-      const blob = new Blob([serializeDocument(pages)], { type: 'application/json' })
+      const blob = new Blob([serializeDocument(pages, title)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = 'my-cv.json'
+      a.download = `${fileNameFrom(title)}.json`
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch {
@@ -170,8 +181,11 @@ export default function App() {
   const importJson = async (file: File) => {
     try {
       if (file.size > 5_000_000) throw new Error('too large')
-      const parsed = parseDocument(JSON.parse(await file.text()))
+      const value: unknown = JSON.parse(await file.text())
+      const parsed = parseDocument(value)
       if (!parsed) throw new Error('invalid')
+      // Files saved before document names existed get their file name instead.
+      setTitle(parseTitle(value) || file.name.replace(/\.json$/i, ''))
       replaceDocument(parsed, `Opened “${file.name}”.`)
     } catch {
       showToast('That file is not a valid CV Builder file.', 'error')
@@ -206,6 +220,8 @@ export default function App() {
           onUndo={actions.undo}
           onRedo={actions.redo}
           saveStatus={saveStatus}
+          title={title}
+          onTitleChange={setTitle}
           scale={scale}
           onZoom={setZoom}
           onNewFromTemplate={() => replaceDocument([createPage(createSidebarTemplate())], 'Loaded the sample template.')}

@@ -73,4 +73,6 @@ export interface CvPage {
 export interface CvDocument {
   version: 2
   pages: CvPage[]
+  /** Document name: the PDF's title and the suggested file name. Optional (older files lack it). */
+  title?: string
 }

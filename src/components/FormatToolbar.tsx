@@ -26,11 +26,17 @@ function parsePt(size: string): number | null {
 function sizeAtCaret(editor: Editor, ownSize: string | undefined): number | null {
   const own = ownSize ? parsePt(ownSize) : null
   if (own !== null) return own
-  const { $from } = editor.state.selection
-  const textblock = editor.view.nodeDOM($from.before($from.depth))
-  const element = textblock instanceof Element ? textblock : textblock?.parentElement
-  if (!element) return null
-  return roundPt(parseFloat(getComputedStyle(element).fontSize) * 0.75) // CSS px → pt
+  // This runs while the toolbar renders, so it must never throw: an error here blanks the whole
+  // app. domAtPos works for any selection, including Ctrl+A (whose start is outside every
+  // paragraph, where `$from.before()` throws).
+  try {
+    const { node } = editor.view.domAtPos(editor.state.selection.from)
+    const element = node instanceof Element ? node : node.parentElement
+    if (!element) return null
+    return roundPt(parseFloat(getComputedStyle(element).fontSize) * 0.75) // CSS px → pt
+  } catch {
+    return null
+  }
 }
 
 function ToolButton({

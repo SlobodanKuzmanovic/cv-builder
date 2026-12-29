@@ -87,6 +87,11 @@ button:disabled {
   letter-spacing: -0.01em;
 }
 
+.topbar__title {
+  width: 220px;
+  margin-left: 8px;
+}
+
 .logo {
   display: grid;
   place-items: center;

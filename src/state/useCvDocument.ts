@@ -10,8 +10,11 @@ export type SaveStatus = 'saved' | 'saving' | 'unavailable'
 
 interface InitResult {
   pages: CvPage[]
+  title: string
   restoreFailed: boolean
 }
+
+export const MAX_TITLE_LENGTH = 120
 
 const templatePages = (): CvPage[] => [createPage(createSidebarTemplate())]
 
@@ -21,13 +24,14 @@ function loadInitial(): InitResult {
     // Older single-page documents are only read; the legacy key is left untouched as a fallback copy.
     raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY)
   } catch {
-    return { pages: templatePages(), restoreFailed: false } // storage unavailable
+    return { pages: templatePages(), title: '', restoreFailed: false } // storage unavailable
   }
-  if (!raw) return { pages: templatePages(), restoreFailed: false }
+  if (!raw) return { pages: templatePages(), title: '', restoreFailed: false }
 
   try {
-    const pages = parseDocument(JSON.parse(raw))
-    if (pages) return { pages, restoreFailed: false }
+    const value: unknown = JSON.parse(raw)
+    const pages = parseDocument(value)
+    if (pages) return { pages, title: parseTitle(value), restoreFailed: false }
   } catch {
     // Corrupt JSON: handled below like invalid data.
   }
@@ -37,7 +41,7 @@ function loadInitial(): InitResult {
   } catch {
     // Nothing more we can do.
   }
-  return { pages: templatePages(), restoreFailed: true }
+  return { pages: templatePages(), title: '', restoreFailed: true }
 }
 
 /**
@@ -50,14 +54,22 @@ export function parseDocument(value: unknown): CvPage[] | null {
   return isLayoutNode(value) ? [createPage(value)] : null
 }
 
-export function serializeDocument(pages: CvPage[]): string {
-  const doc: CvDocument = { version: 2, pages }
+/** The document name from a parsed file, or '' when it has none (older files, bare nodes). */
+export function parseTitle(value: unknown): string {
+  if (!isRecord(value) || typeof value.title !== 'string') return ''
+  return value.title.slice(0, MAX_TITLE_LENGTH)
+}
+
+export function serializeDocument(pages: CvPage[], title: string): string {
+  const doc: CvDocument = { version: 2, pages, ...(title ? { title } : {}) }
   return JSON.stringify(doc, null, 2)
 }
 
 export function useCvDocument() {
   const [init] = useState(loadInitial)
   const [state, dispatch] = useReducer(historyReducer, init.pages, createHistory)
+  // Kept outside the undo history: renaming is not an edit of the CV itself.
+  const [title, setTitle] = useState(init.title)
   const [savedPages, setSavedPages] = useState<CvPage[] | null>(null)
   const [storageFailed, setStorageFailed] = useState(false)
 
@@ -65,7 +77,7 @@ export function useCvDocument() {
   useEffect(() => {
     const handle = window.setTimeout(() => {
       try {
-        localStorage.setItem(STORAGE_KEY, serializeDocument(state.present))
+        localStorage.setItem(STORAGE_KEY, serializeDocument(state.present, title))
         setStorageFailed(false)
       } catch {
         setStorageFailed(true)
@@ -73,7 +85,7 @@ export function useCvDocument() {
       setSavedPages(state.present)
     }, 400)
     return () => window.clearTimeout(handle)
-  }, [state.present])
+  }, [state.present, title])
 
   const saveStatus: SaveStatus = storageFailed
     ? 'unavailable'
@@ -117,6 +129,8 @@ export function useCvDocument() {
 
   return {
     pages: state.present,
+    title,
+    setTitle,
     canUndo: state.past.length > 0,
     canRedo: state.future.length > 0,
     saveStatus,

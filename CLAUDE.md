@@ -59,8 +59,13 @@ type LayoutNode =
   | { kind: 'split'; id; direction: 'row' | 'column'; ratio: number /* 0.05..0.95, first child's share */;
       children: [LayoutNode, LayoutNode] }
 interface CvPage { id: string; root: LayoutNode }
-interface CvDocument { version: 2; pages: CvPage[] }   // localStorage key 'cv-builder:document:v2'
+interface CvDocument { version: 2; pages: CvPage[]; title?: string }   // localStorage key 'cv-builder:document:v2'
 ```
+
+- **`title`** (the "Document name" field in the top bar) is kept outside the undo history. App sets
+  `document.title` from it, because Chrome uses that as the PDF's Title metadata and as the file name
+  the print dialog suggests. It also names the "Save file" download. Imports without a title use the
+  file name.
 
 - **History works on `CvPage[]`.** Node ids are unique across the whole document, so tree actions
   carry no page id: `mapPages` runs the tree op on every page and keeps identity for unchanged pages
@@ -213,6 +218,10 @@ or a question is answered.
    16 families have Reserved Font Names (see the fonts research doc).
 7. localStorage: one document, about 5 MB, no sync between tabs. Unsuitable for base64 images.
 8. Undo doesn't restore the caret. Divider arrow keys create one undo step per key press.
+9. **No React error boundary:** any error while rendering removes the whole app (white screen).
+   Example (fixed 2026-12-29): the toolbar's font-size lookup used `$from.before($from.depth)`,
+   which throws for Ctrl+A (AllSelection starts at depth 0). Code that runs in `useEditorState`
+   selectors or render must handle every selection type (Text, Node, All) and never throw.
 
 ## Roadmap ideas (suggested order)
 

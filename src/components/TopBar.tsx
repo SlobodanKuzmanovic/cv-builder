@@ -1,5 +1,5 @@
 import { useRef, type ChangeEvent } from 'react'
-import type { SaveStatus } from '../state/useCvDocument'
+import { MAX_TITLE_LENGTH, type SaveStatus } from '../state/useCvDocument'
 import { Icon } from './Icon'
 import type { Zoom } from './PageCanvas'
 
@@ -9,6 +9,8 @@ interface TopBarProps {
   onUndo: () => void
   onRedo: () => void
   saveStatus: SaveStatus
+  title: string
+  onTitleChange: (title: string) => void
   scale: number
   onZoom: (zoom: Zoom) => void
   onNewFromTemplate: () => void
@@ -39,6 +41,19 @@ export function TopBar(props: TopBarProps) {
       <div className="topbar__brand">
         <span className="logo" aria-hidden="true">CV</span>
         <span className="topbar__name">CV Builder</span>
+        <input
+          className="input topbar__title"
+          value={props.title}
+          maxLength={MAX_TITLE_LENGTH}
+          placeholder="Document name"
+          aria-label="Document name"
+          title="The PDF’s title and the suggested file name"
+          spellCheck={false}
+          onChange={(e) => props.onTitleChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur()
+          }}
+        />
         <span className={`save-status save-status--${props.saveStatus}`}>
           {props.saveStatus === 'saved' && <Icon name="check" size={12} />} {STATUS_TEXT[props.saveStatus]}
         </span>
