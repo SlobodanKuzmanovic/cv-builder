@@ -1,5 +1,19 @@
 # F02: Bundled and Google fonts
 
+> Licensing research (what we may use, OFL obligations, GDPR, candidate list):
+> [research/fonts-and-licences.md](../research/fonts-and-licences.md).
+>
+> **Status: done (2026-12-29).** 16 self-hosted OFL families (9 sans-serif, 6 serif, 1 monospace),
+> regular / italic / bold / bold italic, in latin, latin-ext and cyrillic parts (Lato and Poppins
+> have no Cyrillic). `node scripts/fetch-fonts.mjs` downloads them to `public/fonts/` (with
+> licences) and writes `src/fonts.css`. The Inspector groups them by category. Printing waits for
+> `document.fonts.ready`. Checked in Chrome: all 64 styles load from our own origin only and are
+> embedded as real fonts in the PDF (selectable text).
+>
+> Open: 8 families reserve their names (see the research doc); Serbian Cyrillic italic shapes
+> need `lang="sr"` and font support; `build:single` doesn't include the fonts (they're in
+> `public/`), so the single-file demo falls back to system fonts.
+
 **Effort:** S–M · **Depends on:** [H04](../hardening/04-validation-and-migrations.md)
 
 ## Goal

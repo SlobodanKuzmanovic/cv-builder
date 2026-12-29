@@ -8,6 +8,9 @@ the code, not by running it**, so check each one in the browser before fixing it
 ### [Open questions](questions.md)
 Decisions to settle before or during the work.
 
+### Research
+- [Fonts and licences](research/fonts-and-licences.md): which fonts we may use, on what terms (2026-12-29)
+
 ### Hardening: fix these first
 | # | Topic | Priority | Effort |
 |---|---|---|---|
@@ -26,7 +29,7 @@ Decisions to settle before or during the work.
 | # | Feature | Effort | Depends on |
 |---|---|---|---|
 | 01 | [Profile photo and images](features/01-profile-photo.md) | M | H04, H08 |
-| 02 | [Bundled and Google fonts](features/02-fonts.md) | S–M | H04 |
+| 02 | [Bundled and Google fonts](features/02-fonts.md) ✅ done 2026-12-29 | S–M | H04 |
 | 03 | [Borders and corner radius](features/03-borders-radius.md) | S | H04 |
 | 04 | [Template gallery](features/04-template-gallery.md) | S–M | — |
 | 05 | [Drag and drop to move blocks](features/05-drag-and-drop.md) | M–L | H02 |

@@ -12,7 +12,11 @@ npm run dev          # http://localhost:5173
 npm run build        # production build in dist/
 npm run build:single # one self-contained dist-single/index.html (for sharing a demo)
 npm run typecheck && npm run lint
+node scripts/fetch-fonts.mjs  # re-download the bundled fonts (only needed to change the font list)
 ```
+
+**Fonts:** 16 free (OFL) fonts are bundled and self-hosted in `public/fonts/`. See
+`public/fonts/LICENSES.md` and `docs/research/fonts-and-licences.md`.
 
 **PDF:** click **PDF** → in the print dialog choose *Save as PDF*, paper A4, margins *None*,
 and tick *Background graphics*. The PDF keeps real, selectable text (good for ATS systems).

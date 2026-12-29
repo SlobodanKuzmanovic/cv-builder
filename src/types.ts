@@ -3,7 +3,27 @@ export type SplitDirection = 'row' | 'column'
 
 export type VerticalAlign = 'start' | 'center' | 'end'
 
-export type FontKey = 'sans' | 'serif' | 'humanist' | 'mono'
+/**
+ * Bundled fonts (see FONTS in lib/constants.ts). The first four keys come from the first version
+ * and are kept so saved CVs stay valid; they now point to bundled fonts.
+ */
+export type FontKey =
+  | 'sans' // Inter
+  | 'serif' // Merriweather
+  | 'humanist' // Lato
+  | 'mono' // JetBrains Mono
+  | 'roboto'
+  | 'open-sans'
+  | 'montserrat'
+  | 'source-sans-3'
+  | 'pt-sans'
+  | 'poppins'
+  | 'raleway'
+  | 'lora'
+  | 'pt-serif'
+  | 'playfair-display'
+  | 'eb-garamond'
+  | 'source-serif-4'
 
 export interface BlockStyle {
   background: string

@@ -33,7 +33,21 @@ src/App.tsx                wiring: context, global shortcuts, import/export, pri
 src/components/            PageCanvas → LayoutNodeView → SplitView | BlockView → BlockEditor;
                            FormatToolbar, Inspector, TopBar, Toast, ColorField, Icon
 src/styles.css             all styles, including print CSS
+src/fonts.css              GENERATED @font-face rules (by scripts/fetch-fonts.mjs), don't edit
+public/fonts/<id>/         self-hosted WOFF2 files + LICENSE.txt per family; LICENSES.md credits
+scripts/fetch-fonts.mjs    downloads the bundled fonts (Fontsource) + licences, writes src/fonts.css
 ```
+
+### Fonts
+
+- 16 bundled OFL families (`FONTS` in constants.ts, `FAMILIES` in the script: keep both in sync).
+  Never load fonts from Google's servers (GDPR); never add a font without checking its licence
+  (docs/research/fonts-and-licences.md).
+- Font keys `sans`, `serif`, `humanist`, `mono` are from v1 and must stay (saved CVs use them);
+  they now mean Inter, Merriweather, Lato and JetBrains Mono. New fonts use their Fontsource id.
+- Static 400/700 normal/italic files, not variable fonts (reliable PDF embedding). Headings at
+  weight 650/750 use the 700 file.
+- Printing waits for `document.fonts.ready`; the text flow re-measures on font loads.
 
 ## Data model
 
@@ -193,17 +207,17 @@ or a question is answered.
    changing values). Each block is a full ProseMirror instance.
 4. The `lastEmitted` guard only remembers the *latest* emission (it relies on React rendering after
    each input event). IME composition has not been tested.
-5. Validation gaps: `fontFamily in FONTS` also accepts prototype keys; no range checks on
+5. Validation gaps (the `fontFamily` check now uses `Object.hasOwn`): no range checks on
    ratio, fontSize or padding; no duplicate-id check; `version` is never read; no migrations.
-6. Fonts are not bundled (Inter is not loaded), so the PDF differs between machines. A page exactly
-   297 mm tall may spill onto a blank second page.
+6. Fonts are bundled now, but `build:single` doesn't include them (they're in `public/`). 8 of the
+   16 families have Reserved Font Names (see the fonts research doc).
 7. localStorage: one document, about 5 MB, no sync between tabs. Unsuitable for base64 images.
 8. Undo doesn't restore the caret. Divider arrow keys create one undo step per key press.
 
 ## Roadmap ideas (suggested order)
 
-Multiple pages: done (2026-12-14). Text flowing to the next page: done (2026-12-15). Next: hardening (issues 1, 2, 3, 5 plus migrations) → profile
-photo → bundled fonts → borders/radius → template gallery → drag-and-drop to move blocks →
+Multiple pages: done (2026-12-14). Text flowing to the next page: done (2026-12-15). Bundled fonts:
+done (2026-12-29). Next: hardening (issues 1, 2, 3, 5 plus migrations) → profile photo → borders/radius → template gallery → drag-and-drop to move blocks →
 server-side PDF with Playwright → accounts and saved CVs (the README mentions a Node.js backend).
 
 ## Checking changes in a real browser

@@ -184,13 +184,16 @@ export default function App() {
       showToast('This preview blocks the print dialog. Run the app locally (npm run dev) to export a PDF.', 'error')
       return
     }
-    // Let the selection outline disappear before the print dialog snapshots the page.
+    // Let the selection outline disappear before the print dialog snapshots the page, and wait
+    // for fonts still downloading (e.g. a Cyrillic part), or the PDF would use a fallback font.
     window.setTimeout(() => {
-      try {
-        window.print()
-      } catch {
-        showToast('Printing is blocked here. Open the app in its own tab and try again.', 'error')
-      }
+      void document.fonts.ready.then(() => {
+        try {
+          window.print()
+        } catch {
+          showToast('Printing is blocked here. Open the app in its own tab and try again.', 'error')
+        }
+      })
     }, 50)
   }
 

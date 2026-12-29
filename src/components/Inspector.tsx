@@ -1,5 +1,5 @@
 import type { BlockStyle, FontKey, LeafNode, VerticalAlign } from '../types'
-import { FONTS } from '../lib/constants'
+import { FONT_CATEGORIES, FONTS } from '../lib/constants'
 import { useEditorContext } from '../state/EditorContext'
 import { useFlow } from '../state/FlowContext'
 import { ColorField } from './ColorField'
@@ -70,6 +70,46 @@ export function Inspector({ block, blockCount, pageCount }: InspectorProps) {
         </div>
       </section>
 
+      <section className="inspector__section">
+        <div className="field">
+          <label className="field__label" htmlFor="font-family">Font</label>
+          <select
+            id="font-family"
+            className="select select--full"
+            value={style.fontFamily}
+            onChange={(e) => update({ fontFamily: e.target.value as FontKey })}
+          >
+            {FONT_CATEGORIES.map((category) => (
+              <optgroup key={category} label={category}>
+                {(Object.keys(FONTS) as FontKey[])
+                  .filter((key) => FONTS[key].category === category)
+                  .map((key) => (
+                    <option key={key} value={key} style={{ fontFamily: FONTS[key].stack }}>
+                      {FONTS[key].label}
+                      {!FONTS[key].cyrillic && ' (no Cyrillic)'}
+                    </option>
+                  ))}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+
+        <RangeField
+          label="Base text size"
+          unit="pt"
+          min={7}
+          max={16}
+          step={0.5}
+          value={style.fontSize}
+          onChange={(fontSize) => update({ fontSize })}
+        />
+      </section>
+
+      <section className="inspector__section">
+        <ColorField label="Text colour" value={style.color} onChange={(color) => update({ color })} />
+        <ColorField label="Background" value={style.background} onChange={(background) => update({ background })} />
+      </section>
+
       {link && (
         <section className="inspector__section">
           <span className="field__label">Text flow</span>
@@ -86,34 +126,6 @@ export function Inspector({ block, blockCount, pageCount }: InspectorProps) {
       )}
 
       <section className="inspector__section">
-        <ColorField label="Background" value={style.background} onChange={(background) => update({ background })} />
-        <ColorField label="Text colour" value={style.color} onChange={(color) => update({ color })} />
-      </section>
-
-      <section className="inspector__section">
-        <div className="field">
-          <label className="field__label" htmlFor="font-family">Font</label>
-          <select
-            id="font-family"
-            className="select select--full"
-            value={style.fontFamily}
-            onChange={(e) => update({ fontFamily: e.target.value as FontKey })}
-          >
-            {(Object.keys(FONTS) as FontKey[]).map((key) => (
-              <option key={key} value={key} style={{ fontFamily: FONTS[key].stack }}>{FONTS[key].label}</option>
-            ))}
-          </select>
-        </div>
-
-        <RangeField
-          label="Base text size"
-          unit="pt"
-          min={7}
-          max={16}
-          step={0.5}
-          value={style.fontSize}
-          onChange={(fontSize) => update({ fontSize })}
-        />
         <RangeField
           label="Inner spacing"
           unit="mm"

@@ -8,24 +8,47 @@ export const MAX_RATIO = 0.95
 export const SNAP_POINTS = [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4]
 export const SNAP_DISTANCE = 0.012
 
-export const FONTS: Record<FontKey, { label: string; stack: string }> = {
-  sans: {
-    label: 'Modern sans',
-    stack: 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
-  },
-  humanist: {
-    label: 'Humanist',
-    stack: '"Gill Sans", "Gill Sans MT", Optima, Candara, "Trebuchet MS", sans-serif',
-  },
-  serif: {
-    label: 'Classic serif',
-    stack: 'Georgia, Cambria, "Times New Roman", Times, serif',
-  },
-  mono: {
-    label: 'Monospace',
-    stack: 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
-  },
+export type FontCategory = 'Sans-serif' | 'Serif' | 'Monospace'
+
+interface FontInfo {
+  label: string
+  stack: string
+  category: FontCategory
+  /** False when the font has no Cyrillic letters (the browser then falls back for Cyrillic text). */
+  cyrillic: boolean
 }
+
+const font = (family: string, category: FontCategory, cyrillic = true): FontInfo => ({
+  label: family,
+  stack: `"${family}", ${category === 'Serif' ? 'Georgia, serif' : category === 'Monospace' ? 'Consolas, monospace' : 'system-ui, sans-serif'}`,
+  category,
+  cyrillic,
+})
+
+/**
+ * Self-hosted, OFL-licensed fonts (files in public/fonts, loaded by src/fonts.css). Every machine
+ * renders and prints the CV the same way. Keep in sync with scripts/fetch-fonts.mjs.
+ */
+export const FONTS: Record<FontKey, FontInfo> = {
+  sans: font('Inter', 'Sans-serif'),
+  roboto: font('Roboto', 'Sans-serif'),
+  'open-sans': font('Open Sans', 'Sans-serif'),
+  humanist: font('Lato', 'Sans-serif', false),
+  montserrat: font('Montserrat', 'Sans-serif'),
+  'source-sans-3': font('Source Sans 3', 'Sans-serif'),
+  'pt-sans': font('PT Sans', 'Sans-serif'),
+  poppins: font('Poppins', 'Sans-serif', false),
+  raleway: font('Raleway', 'Sans-serif'),
+  serif: font('Merriweather', 'Serif'),
+  lora: font('Lora', 'Serif'),
+  'pt-serif': font('PT Serif', 'Serif'),
+  'playfair-display': font('Playfair Display', 'Serif'),
+  'eb-garamond': font('EB Garamond', 'Serif'),
+  'source-serif-4': font('Source Serif 4', 'Serif'),
+  mono: font('JetBrains Mono', 'Monospace'),
+}
+
+export const FONT_CATEGORIES: FontCategory[] = ['Sans-serif', 'Serif', 'Monospace']
 
 export const SWATCHES = [
   '#ffffff', '#f8fafc', '#f1f5f9', '#e2e8f0',

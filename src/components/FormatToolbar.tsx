@@ -6,6 +6,33 @@ import { LinkPopover } from './LinkPopover'
 
 type TextBlockType = 'paragraph' | 'h1' | 'h2' | 'h3'
 
+/** Dropdown value that removes the text's own size, so it follows the block's size again. */
+const RESET_SIZE = 'reset'
+
+const roundPt = (pt: number) => Math.round(pt * 2) / 2
+
+/** "12pt" → 12, "16px" → 12; null for other units. */
+function parsePt(size: string): number | null {
+  const match = /^([\d.]+)(pt|px)$/.exec(size.trim())
+  if (!match) return null
+  const value = parseFloat(match[1])
+  return roundPt(match[2] === 'px' ? value * 0.75 : value)
+}
+
+/**
+ * The size the text at the caret actually has, in pt: its own size if it was given one, otherwise
+ * what it inherits (the block's base size, scaled for headings), read from the rendered text.
+ */
+function sizeAtCaret(editor: Editor, ownSize: string | undefined): number | null {
+  const own = ownSize ? parsePt(ownSize) : null
+  if (own !== null) return own
+  const { $from } = editor.state.selection
+  const textblock = editor.view.nodeDOM($from.before($from.depth))
+  const element = textblock instanceof Element ? textblock : textblock?.parentElement
+  if (!element) return null
+  return roundPt(parseFloat(getComputedStyle(element).fontSize) * 0.75) // CSS px → pt
+}
+
 function ToolButton({
   icon,
   label,
@@ -70,13 +97,23 @@ export function FormatToolbar({ editor }: { editor: Editor | null }) {
         alignCenter: editor.isActive({ textAlign: 'center' }),
         alignRight: editor.isActive({ textAlign: 'right' }),
         color: attrs.color ?? '',
-        fontSize: attrs.fontSize ?? '',
+        /** Size shown in the dropdown, in pt (null if unknown). */
+        fontSizePt: sizeAtCaret(editor, attrs.fontSize),
+        /** True when the text has its own size (not just the block's). */
+        hasOwnSize: Boolean(attrs.fontSize),
       }
     },
   })
 
   const disabled = !state || !editor
   const chain = () => editor!.chain().focus()
+
+  // The standard sizes, plus the current one if it isn't among them (e.g. 13.5 pt for a heading).
+  const currentPt = state?.fontSizePt ?? null
+  const sizeOptions =
+    currentPt !== null && !FONT_SIZES_PT.includes(currentPt)
+      ? [...FONT_SIZES_PT, currentPt].sort((a, b) => a - b)
+      : FONT_SIZES_PT
 
   const linkButtonRef = useRef<HTMLButtonElement>(null)
   /** The open link form: where it opens and for which editor (null while closed). */
@@ -134,15 +171,22 @@ export function FormatToolbar({ editor }: { editor: Editor | null }) {
           className="select select--narrow"
           aria-label="Font size"
           disabled={disabled}
-          value={state?.fontSize ?? ''}
+          value={currentPt === null ? '' : `${currentPt}pt`}
           onChange={(e) =>
-            e.target.value ? chain().setFontSize(e.target.value).run() : chain().unsetFontSize().run()
+            e.target.value === RESET_SIZE ? chain().unsetFontSize().run() : chain().setFontSize(e.target.value).run()
           }
         >
-          <option value="">Size</option>
-          {FONT_SIZES_PT.map((pt) => (
-            <option key={pt} value={`${pt}pt`}>{pt} pt</option>
+          {currentPt === null && (
+            <option value="" disabled>
+              Size
+            </option>
+          )}
+          {sizeOptions.map((pt) => (
+            <option key={pt} value={`${pt}pt`}>
+              {pt} pt
+            </option>
           ))}
+          {state?.hasOwnSize && <option value={RESET_SIZE}>Use block size</option>}
         </select>
       </Group>
       <Sep />

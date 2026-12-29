@@ -152,7 +152,7 @@ function isStyle(v: unknown): v is BlockStyle {
     typeof v.background === 'string' &&
     typeof v.color === 'string' &&
     typeof v.fontFamily === 'string' &&
-    v.fontFamily in FONTS &&
+    Object.hasOwn(FONTS, v.fontFamily) && // not `in`: that would accept "toString" etc.
     typeof v.fontSize === 'number' &&
     typeof v.padding === 'number' &&
     (v.verticalAlign === 'start' || v.verticalAlign === 'center' || v.verticalAlign === 'end')
